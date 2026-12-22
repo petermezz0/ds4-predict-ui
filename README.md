@@ -2,7 +2,7 @@
 
 A lightweight local web UI and a minimal patch for `ds4-server` ([antirez/ds4](https://github.com/antirez/ds4)) to inspect the next-token probability distribution and compare two **`min-p`** sampling thresholds live (e.g., `0.05` vs `0.005`).
 
-![ds4-predict-ui screenshot](screen.png)
+![ds4-predict-ui screenshot](screenshot.png)
 
 > **Note & Credits:** This project is an independent replica inspired by [**Salvatore Sanfilippo's (antirez) video**](https://youtu.be/vWOQFvroB1I) on the `min-p` sampling dilemma. The official tool shown in the video (*DwarfStar Predict*) is currently an internal tool that has not been released yet. This implementation contains no private code: it exclusively uses functions already available in the public `ds4` codebase (`ds4_session_top_logprobs` and `ds4_token_text`).
 
