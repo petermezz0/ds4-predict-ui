@@ -606,7 +606,7 @@
           <h2 style="font-size: 15px;">Branches</h2>
           <button class="btn-link" id="btnSaveBranch">+ Save branch</button>
         </div>
-        <div class="muted" id="branchEmpty">Nessun bivio salvato. Salva lo stato corrente per esplorare un'altra direzione senza perdere questa.</div>
+        <div class="muted" id="branchEmpty">No branches saved. Save the current state to explore another direction without losing this one.</div>
         <div class="branch-list" id="branchList"></div>
       </div>
 
@@ -614,11 +614,11 @@
         <label for="serverUrl">ds4_server endpoint (OpenAI-compatible)</label>
         <input type="text" id="serverUrl" class="mono" value="http://127.0.0.1:8080" />
         <div style="display: grid; grid-template-columns: 1fr 90px; gap: 8px; margin-top: 8px;">
-          <input type="text" id="modelName" class="mono" placeholder="model (opzionale)" value="" />
-          <input type="number" id="topLogprobs" min="5" max="100" value="40" title="top_logprobs richiesti" />
+          <input type="text" id="modelName" class="mono" placeholder="model (optional)" value="" />
+          <input type="number" id="topLogprobs" min="5" max="100" value="40" title="requested top_logprobs" />
         </div>
         <div class="muted" style="margin-top: 6px;">
-          Suggerimento: se apri questo file come <code>file://</code> e hai errori CORS, avvia <code>python3 -m http.server</code> nella stessa cartella.
+          Tip: if you open this file as <code>file://</code> and hit CORS errors, run <code>python3 -m http.server</code> in the same folder.
         </div>
       </div>
     </div>
@@ -628,10 +628,10 @@
       <div class="header-row">
         <h2>Next token</h2>
         <div style="display: flex; align-items: center; gap: 10px;">
-          <button id="themeToggle" title="Cambia tema" style="padding: 4px 8px; font-size: 12px;">🌙 Dark</button>
+          <button id="themeToggle" title="Toggle theme" style="padding: 4px 8px; font-size: 12px;">🌙 Dark</button>
           <span class="status-pill" id="statusPill">
             <span class="status-dot"></span>
-            <span id="statusText">Pronto</span>
+            <span id="statusText">Ready</span>
           </span>
         </div>
       </div>
@@ -697,11 +697,11 @@
       </div>
       
       <div id="distLegend" class="muted" style="display: none; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 11.5px;">
-        <span>Distribuzione probabilità dei primi 40 token (scala √)</span>
+        <span>Probability distribution of top 40 tokens (√ scale)</span>
         <span>
           <span style="color: var(--a-color); font-weight: 600;">■</span> Kept A &nbsp;
           <span style="color: var(--b-color); font-weight: 600;">■</span> Only B &nbsp;
-          <span style="opacity: 0.6;">■</span> Tagliati
+          <span style="opacity: 0.6;">■</span> Cut
         </span>
       </div>
       
@@ -731,7 +731,7 @@
           <tbody id="tokenTableBody">
             <tr>
               <td colspan="6" class="muted" style="text-align: center; padding: 26px;">
-                Premi <strong>▶ Run</strong> per leggere la distribuzione dei prossimi token dal tuo <code>ds4_server</code>.
+                Press <strong>▶ Run</strong> to load the next-token distribution from your <code>ds4_server</code>.
               </td>
             </tr>
           </tbody>
@@ -886,7 +886,7 @@
       }
       els.entropyBar.style.display = "flex";
       els.entropyVal.textContent = H.toFixed(2);
-      const hint = H < 0.8 ? "alta confidenza" : H < 2.2 ? "incertezza media" : "coda lunga / molto indeciso";
+      const hint = H < 0.8 ? "high confidence" : H < 2.2 ? "medium uncertainty" : "long tail / very uncertain";
       els.entropyHint.textContent = `(${hint})`;
 
       // Grafico a barre SVG della distribuzione con linee di cutoff A e B
@@ -967,7 +967,7 @@
             ${item.keepB ? (item.afterB * 100).toFixed(2) + "%" : "—"}
           </td>
         `;
-        tr.title = "Clicca per aggiungere questo token alla risposta";
+        tr.title = "Click to append this token to the reply";
         tr.addEventListener("click", () => {
           tokenHistory.push(els.assistantReply.value);
           els.assistantReply.value += item.token;
@@ -1003,7 +1003,7 @@
         body.model = els.modelName.value.trim();
       }
 
-      setStatus("Caricamento…");
+      setStatus("Loading…");
       els.btnRun.disabled = true;
 
       try {
@@ -1018,7 +1018,7 @@
         const choice = data.choices?.[0];
         const topLog = choice?.logprobs?.top_logprobs?.[0];
         if (!topLog) {
-          throw new Error("Il server non ha restituito top_logprobs.");
+          throw new Error("The server did not return top_logprobs.");
         }
 
         let entries = Object.entries(topLog).map(([token, logprob]) => ({
@@ -1036,7 +1036,7 @@
         renderDistribution();
         setStatus("Live · OK");
       } catch (err) {
-        setStatus(`Errore: ${err.message}`, true);
+        setStatus(`Error: ${err.message}`, true);
       } finally {
         els.btnRun.disabled = false;
       }
@@ -1071,7 +1071,7 @@
           const cutByA = prob < topProb * minPA;
           if (cutByA) {
             const rel = topProb > 0 ? (prob / topProb) * 100 : 0;
-            const tip = `${(prob * 100).toFixed(2)}% (rel ${rel.toFixed(1)}% · tagliato da A)`;
+            const tip = `${(prob * 100).toFixed(2)}% (rel ${rel.toFixed(1)}% · cut by A)`;
             return `<span class="tok-only-b" title="${escapeHtml(tip)}">${escapeHtml(tokText)}</span>`;
           }
           return escapeHtml(tokText);
@@ -1118,13 +1118,13 @@
               ? `A · min-p ${minP} · top-p ${topP} · top-k ${topK} · temp ${temp}`
               : `B · min-p ${minP} · top-p ${topP} · top-k ${topK} · temp ${temp} · Cut by A at ${minPAVal}`;
       const target = branch === "A" ? els.contListA : els.contListB;
-      target.innerHTML = `<div class="muted" style="margin-top:8px;">Generazione 1/${count} in corso…</div>`;
+      target.innerHTML = `<div class="muted" style="margin-top:8px;">Generating 1/${count}…</div>`;
       setStatus(`Generazione ${branch} (1/${count})…`);
 
       const results = [];
       try {
         for (let i = 0; i < count; i++) {
-          setStatus(`Generazione ${branch} (${i + 1}/${count})…`);
+          setStatus(`Generating ${branch} (${i + 1}/${count})…`);
           const body = {
             prompt: buildPrompt(),
             max_tokens: maxTokens,
@@ -1151,14 +1151,14 @@
             const finish = data.choices?.[0]?.finish_reason === "length" ? "Token limit" : "Done";
             const contentLogprobs = data.choices?.[0]?.logprobs?.content || [];
             const tokCount = contentLogprobs.length || data.usage?.completion_tokens || maxTokens;
-            results.push({ txt: txt || "[Risposta vuota dal server]", finish, tokCount, contentLogprobs });
+            results.push({ txt: txt || "[Empty response from server]", finish, tokCount, contentLogprobs });
           } catch (err) {
             if (err.name === "AbortError") {
-              setStatus(`Generazione ${branch} interrotta`);
+              setStatus(`Generation ${branch} stopped`);
               break;
             }
-            results.push({ txt: `[Errore: ${err.message}]`, finish: "Error", tokCount: 0, contentLogprobs: [] });
-            setStatus(`Errore ${branch}: ${err.message}`, true);
+            results.push({ txt: `[Error: ${err.message}]`, finish: "Error", tokCount: 0, contentLogprobs: [] });
+            setStatus(`Error ${branch}: ${err.message}`, true);
             break;
           }
 
@@ -1196,7 +1196,7 @@
               })
               .join("") +
             (i + 1 < count
-              ? `<div class="muted" style="margin-top:8px;">Generazione ${i + 2}/${count} in corso…</div>`
+              ? `<div class="muted" style="margin-top:8px;">Generating ${i + 2}/${count}…</div>`
               : "");
         }
         if (!els.statusPill.classList.contains("error") && !controller.signal.aborted) {
@@ -1323,7 +1323,7 @@
       try {
         localStorage.setItem("ds_branches", JSON.stringify(branches));
       } catch (e) {
-        console.warn("Impossibile salvare i branch in localStorage:", e);
+        console.warn("Unable to save branches to localStorage:", e);
       }
     }
 
@@ -1331,15 +1331,15 @@
       els.branchEmpty.style.display = branches.length ? "none" : "block";
       els.branchList.innerHTML = branches
         .map((b, idx) => {
-          const snippet = (b.assistantReply || b.userPrompt || "(vuoto)").trim().replace(/\s+/g, " ");
+          const snippet = (b.assistantReply || b.userPrompt || "(empty)").trim().replace(/\s+/g, " ");
           const title = b.label || snippet.slice(0, 34) + (snippet.length > 34 ? "…" : "");
           return `
             <div class="branch-item">
-              <div class="branch-meta" onclick="restoreBranch(${idx})" title="Clicca per ripristinare questo bivio">
+              <div class="branch-meta" onclick="restoreBranch(${idx})" title="Click to restore this branch">
                 <div class="branch-title">${escapeHtml(title)}</div>
                 <div class="branch-sub">T ${b.temp} · A ${b.minPA} · B ${b.minPB} · ${b.time}</div>
               </div>
-              <button class="btn-link" style="color: var(--danger);" onclick="deleteBranch(${idx})" title="Elimina bivio">×</button>
+              <button class="btn-link" style="color: var(--danger);" onclick="deleteBranch(${idx})" title="Delete branch">×</button>
             </div>`;
         })
         .join("");
@@ -1362,7 +1362,7 @@
       });
       persistBranches();
       renderBranches();
-      setStatus(`Branch salvato (${branches.length})`);
+      setStatus(`Branch saved (${branches.length})`);
     });
 
     function restoreBranch(idx) {
@@ -1388,7 +1388,7 @@
         els.btnToggleCont.style.display = "inline-block";
         els.btnToggleCont.textContent = "Hide results";
       }
-      setStatus(`Branch ripristinato (${b.time})`);
+      setStatus(`Branch restored (${b.time})`);
     }
 
     function deleteBranch(idx) {
