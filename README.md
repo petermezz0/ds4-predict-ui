@@ -62,5 +62,6 @@ mv ds4_server.c.bak ds4_server.c && make ds4-server
 ```
 
 ## Notes
+- The server patch works with any model supported by `ds4`. In the UI, **`Chat · direct reply`** uses Mistral's chat template (`<s>[INST]...[/INST][THINK][/THINK]...`), so for other model families     use **`Raw prompt`** mode (or adjust `buildPrompt()` in `dwarfstar_predict.html`).
 - Patch tested against `antirez/ds4` as of **December 2026**. If future updates refactor `ds4_server.c`, the string anchors in the patch script may need updating.
 - License: MIT.
