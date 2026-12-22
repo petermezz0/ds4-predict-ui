@@ -343,6 +343,15 @@
       padding-top: 12px;
       border-top: 1px solid var(--border);
     }
+    
+    .tok-only-b {
+      background: var(--b-soft);
+      color: #097a54;
+      border-radius: 4px;
+      padding: 0 3px;
+      font-weight: 600;
+      cursor: help;
+    }
   </style>
 </head>
 <body>
@@ -465,6 +474,18 @@
         <div class="btn-row">
           <button class="btn-a" id="btnGenA">Generate A</button>
           <button class="btn-b" id="btnGenB">Generate B</button>
+          <button class="btn-link" id="btnToggleCont" style="display: none;">Hide results</button>
+        </div>
+      </div>
+      
+      <div class="continuations" id="contGrid" style="display: none; margin-top: 0; margin-bottom: 26px; padding-bottom: 18px; border-bottom: 1px solid var(--border);">
+        <div class="cont-card">
+          <div class="badge a">Continuations A (min-p <span id="contMinPA">0.05</span>)</div>
+          <div id="contListA"></div>
+        </div>
+        <div class="cont-card">
+          <div class="badge b">Continuations B (min-p <span id="contMinPB">0.005</span>)</div>
+          <div id="contListB"></div>
         </div>
       </div>
 
@@ -498,17 +519,6 @@
             </tr>
           </tbody>
         </table>
-      </div>
-
-      <div class="continuations" id="contGrid" style="display: none;">
-        <div class="cont-card">
-          <div class="badge a">Continuations A (min-p <span id="contMinPA">0.05</span>)</div>
-          <div id="contListA"></div>
-        </div>
-        <div class="cont-card">
-          <div class="badge b">Continuations B (min-p <span id="contMinPB">0.005</span>)</div>
-          <div id="contListB"></div>
-        </div>
       </div>
     </div>
   </div>
@@ -553,6 +563,7 @@
       contMinPB: document.getElementById("contMinPB"),
       contListA: document.getElementById("contListA"),
       contListB: document.getElementById("contListB"),
+      btnToggleCont: document.getElementById("btnToggleCont"),
     };
 
     let tokenHistory = [];
@@ -767,6 +778,28 @@
       await fetchNextTokens();
     }
 
+    function highlightFirstTokenIfOnlyB(text, branch) {
+      if (branch !== "B" || !lastTokens.length || !text) {
+        return escapeHtml(text);
+      }
+      const d = computeDistribution(
+        lastTokens,
+        parseFloat(els.minPA.value) || 0,
+        parseFloat(els.minPB.value) || 0
+      );
+      // Trova il token in lastTokens con cui inizia il testo generato
+      const idx = d.sorted.findIndex(item => item.token && text.startsWith(item.token));
+      if (idx === -1) return escapeHtml(text);
+
+      const matched = d.sorted[idx];
+      const rest = text.slice(matched.token.length);
+      if (matched.keepB && !matched.keepA) {
+        const tip = `#${idx + 1} più probabile · ${(matched.prob * 100).toFixed(2)}% (tagliato da A)`;
+        return `<span class="tok-only-b" title="${escapeHtml(tip)}">${escapeHtml(matched.token)}</span>${escapeHtml(rest)}`;
+      }
+      return escapeHtml(text);
+    }
+
     async function generateContinuations(branch) {
       const baseUrl = els.serverUrl.value.replace(/\/+$/, "");
       const count = parseInt(els.numCont.value, 10) || 4;
@@ -774,43 +807,63 @@
       const temp = parseFloat(els.tempNum.value) || 1.0;
       const minP = parseFloat(branch === "A" ? els.minPA.value : els.minPB.value) || 0;
 
+      const btn = branch === "A" ? els.btnGenA : els.btnGenB;
+      const origLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = `Generating ${branch}…`;
+
       els.contGrid.style.display = "grid";
+      els.btnToggleCont.style.display = "inline-block";
+      els.btnToggleCont.textContent = "Hide results";
+      els.contGrid.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
       const target = branch === "A" ? els.contListA : els.contListB;
-      target.innerHTML = `<div class="muted" style="margin-top:8px;">Generazione in corso…</div>`;
-      setStatus(`Generazione ${branch}…`);
+      target.innerHTML = `<div class="muted" style="margin-top:8px;">Generazione 1/${count} in corso…</div>`;
+      setStatus(`Generazione ${branch} (1/${count})…`);
 
       const results = [];
-      for (let i = 0; i < count; i++) {
-        const body = {
-          prompt: buildPrompt(),
-          max_tokens: maxTokens,
-          temperature: temp,
-          top_p: 1.0,
-          min_p: minP,
-          think: false,
-          thinking: { type: "disabled" },
-        };
-        if (els.modelName.value.trim()) body.model = els.modelName.value.trim();
+      try {
+        for (let i = 0; i < count; i++) {
+          setStatus(`Generazione ${branch} (${i + 1}/${count})…`);
+          const body = {
+            prompt: buildPrompt(),
+            max_tokens: maxTokens,
+            temperature: temp,
+            top_p: 1.0,
+            min_p: minP,
+            think: false,
+            thinking: { type: "disabled" },
+          };
+          if (els.modelName.value.trim()) body.model = els.modelName.value.trim();
 
-        try {
-          const res = await fetch(`${baseUrl}/v1/completions`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
-          results.push(data.choices?.[0]?.text || "");
-        } catch (err) {
-          results.push(`[Errore: ${err.message}]`);
-          break;
+          try {
+            const res = await fetch(`${baseUrl}/v1/completions`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body),
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            const txt = data.choices?.[0]?.text ?? "";
+            results.push(txt || "[Risposta vuota dal server]");
+          } catch (err) {
+            results.push(`[Errore: ${err.message}]`);
+            setStatus(`Errore ${branch}: ${err.message}`, true);
+            break;
+          }
+
+          // Mostra subito la continuazione appena arrivata
+          target.innerHTML = results
+            .map(txt => `<div class="cont-item">${highlightFirstTokenIfOnlyB(txt, branch)}</div>`)
+            .join("") + (i + 1 < count ? `<div class="muted" style="margin-top:8px;">Generazione ${i + 2}/${count} in corso…</div>` : "");
         }
+        if (!els.statusPill.classList.contains("error")) {
+          setStatus("Live · OK");
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origLabel;
       }
-
-      target.innerHTML = results
-        .map(txt => `<div class="cont-item">${escapeHtml(txt)}</div>`)
-        .join("");
-      setStatus("Live · OK");
     }
 
     // Eventi
@@ -849,6 +902,11 @@
     els.btnSampleOne.addEventListener("click", sampleOneFromA);
     els.btnGenA.addEventListener("click", () => generateContinuations("A"));
     els.btnGenB.addEventListener("click", () => generateContinuations("B"));
+    els.btnToggleCont.addEventListener("click", () => {
+      const isHidden = els.contGrid.style.display === "none";
+      els.contGrid.style.display = isHidden ? "grid" : "none";
+      els.btnToggleCont.textContent = isHidden ? "Hide results" : "Show results";
+    });
   </script>
 </body>
 </html>
