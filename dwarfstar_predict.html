@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -343,14 +344,33 @@
       padding-top: 12px;
       border-top: 1px solid var(--border);
     }
-    
+
     .tok-only-b {
       background: var(--b-soft);
       color: #097a54;
       border-radius: 4px;
-      padding: 0 3px;
+      padding: 0 2px;
       font-weight: 600;
       cursor: help;
+    }
+
+    .cont-card-head {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #6b7280;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .cont-prefix {
+      color: #6b7280;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+    .btn-stop {
+      background: #fee2e2 !important;
+      color: #b91c1c !important;
+      border-color: #fca5a5 !important;
     }
   </style>
 </head>
@@ -477,14 +497,14 @@
           <button class="btn-link" id="btnToggleCont" style="display: none;">Hide results</button>
         </div>
       </div>
-      
+
       <div class="continuations" id="contGrid" style="display: none; margin-top: 0; margin-bottom: 26px; padding-bottom: 18px; border-bottom: 1px solid var(--border);">
         <div class="cont-card">
-          <div class="badge a">Continuations A (min-p <span id="contMinPA">0.05</span>)</div>
+          <div class="badge a" id="contBadgeA">Continuations A (min-p <span id="contMinPA">0.05</span>)</div>
           <div id="contListA"></div>
         </div>
         <div class="cont-card">
-          <div class="badge b">Continuations B (min-p <span id="contMinPB">0.005</span>)</div>
+          <div class="badge b" id="contBadgeB">Continuations B (min-p <span id="contMinPB">0.005</span>)</div>
           <div id="contListB"></div>
         </div>
       </div>
@@ -559,6 +579,8 @@
       filterMode: document.getElementById("filterMode"),
       tokenTableBody: document.getElementById("tokenTableBody"),
       contGrid: document.getElementById("contGrid"),
+      contBadgeA: document.getElementById("contBadgeA"),
+      contBadgeB: document.getElementById("contBadgeB"),
       contMinPA: document.getElementById("contMinPA"),
       contMinPB: document.getElementById("contMinPB"),
       contListA: document.getElementById("contListA"),
@@ -568,6 +590,7 @@
 
     let tokenHistory = [];
     let lastTokens = [];
+    const abortControllers = { A: null, B: null };
 
     function setStatus(text, isError = false) {
       els.statusText.textContent = text;
@@ -621,8 +644,8 @@
       const minPB = parseFloat(els.minPB.value) || 0;
       els.labelMinPA.textContent = minPA;
       els.labelMinPB.textContent = minPB;
-      els.contMinPA.textContent = minPA;
-      els.contMinPB.textContent = minPB;
+      if (els.contMinPA) els.contMinPA.textContent = minPA;
+      if (els.contMinPB) els.contMinPB.textContent = minPB;
 
       if (!lastTokens.length) return;
 
@@ -778,44 +801,62 @@
       await fetchNextTokens();
     }
 
-    function highlightFirstTokenIfOnlyB(text, branch) {
-      if (branch !== "B" || !lastTokens.length || !text) {
+    function renderHighlightedTokens(text, contentLogprobs, branch) {
+      if (branch !== "B" || !Array.isArray(contentLogprobs) || !contentLogprobs.length) {
         return escapeHtml(text);
       }
-      const d = computeDistribution(
-        lastTokens,
-        parseFloat(els.minPA.value) || 0,
-        parseFloat(els.minPB.value) || 0
-      );
-      // Trova il token in lastTokens con cui inizia il testo generato
-      const idx = d.sorted.findIndex(item => item.token && text.startsWith(item.token));
-      if (idx === -1) return escapeHtml(text);
-
-      const matched = d.sorted[idx];
-      const rest = text.slice(matched.token.length);
-      if (matched.keepB && !matched.keepA) {
-        const tip = `#${idx + 1} più probabile · ${(matched.prob * 100).toFixed(2)}% (tagliato da A)`;
-        return `<span class="tok-only-b" title="${escapeHtml(tip)}">${escapeHtml(matched.token)}</span>${escapeHtml(rest)}`;
-      }
-      return escapeHtml(text);
+      const minPA = parseFloat(els.minPA.value) || 0;
+      return contentLogprobs
+        .map(item => {
+          const tokText = item.token ?? "";
+          const prob = Math.exp(item.logprob);
+          const topProb = Math.exp(item.top_logprob ?? item.logprob);
+          const cutByA = prob < topProb * minPA;
+          if (cutByA) {
+            const rel = topProb > 0 ? (prob / topProb) * 100 : 0;
+            const tip = `${(prob * 100).toFixed(2)}% (rel ${rel.toFixed(1)}% · tagliato da A)`;
+            return `<span class="tok-only-b" title="${escapeHtml(tip)}">${escapeHtml(tokText)}</span>`;
+          }
+          return escapeHtml(tokText);
+        })
+        .join("");
     }
 
     async function generateContinuations(branch) {
+      const btn = branch === "A" ? els.btnGenA : els.btnGenB;
+
+      // Se è già in corso, cliccando si ferma (Stop A / Stop B)
+      if (abortControllers[branch]) {
+        abortControllers[branch].abort();
+        return;
+      }
+
+      const controller = new AbortController();
+      abortControllers[branch] = controller;
+
       const baseUrl = els.serverUrl.value.replace(/\/+$/, "");
       const count = parseInt(els.numCont.value, 10) || 4;
       const maxTokens = parseInt(els.maxTokens.value, 10) || 64;
       const temp = parseFloat(els.tempNum.value) || 1.0;
       const minP = parseFloat(branch === "A" ? els.minPA.value : els.minPB.value) || 0;
+      const prefix = els.assistantReply.value || "";
 
-      const btn = branch === "A" ? els.btnGenA : els.btnGenB;
-      const origLabel = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = `Generating ${branch}…`;
+      const origLabel = `Generate ${branch}`;
+      btn.textContent = `Stop ${branch}`;
+      btn.classList.add("btn-stop");
 
       els.contGrid.style.display = "grid";
       els.btnToggleCont.style.display = "inline-block";
       els.btnToggleCont.textContent = "Hide results";
       els.contGrid.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+      // Aggiorna intestazione badge con min-p, temp e max
+      const badgeEl = branch === "A" ? els.contBadgeA : els.contBadgeB;
+      const minPAVal = parseFloat(els.minPA.value) || 0;
+      badgeEl.textContent =
+        branch === "A"
+          ? `A · min-p ${minP} · temp ${temp} · max ${maxTokens}`
+          : `B · min-p ${minP} · temp ${temp} · max ${maxTokens} · Cut by A at ${minPAVal}`;
 
       const target = branch === "A" ? els.contListA : els.contListB;
       target.innerHTML = `<div class="muted" style="margin-top:8px;">Generazione 1/${count} in corso…</div>`;
@@ -831,6 +872,7 @@
             temperature: temp,
             top_p: 1.0,
             min_p: minP,
+            logprobs: 1,
             think: false,
             thinking: { type: "disabled" },
           };
@@ -841,28 +883,49 @@
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(body),
+              signal: controller.signal,
             });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
             const txt = data.choices?.[0]?.text ?? "";
-            results.push(txt || "[Risposta vuota dal server]");
+            const finish = data.choices?.[0]?.finish_reason === "length" ? "Token limit" : "Done";
+            const contentLogprobs = data.choices?.[0]?.logprobs?.content || [];
+            const tokCount = contentLogprobs.length || data.usage?.completion_tokens || maxTokens;
+            results.push({ txt: txt || "[Risposta vuota dal server]", finish, tokCount, contentLogprobs });
           } catch (err) {
-            results.push(`[Errore: ${err.message}]`);
+            if (err.name === "AbortError") {
+              setStatus(`Generazione ${branch} interrotta`);
+              break;
+            }
+            results.push({ txt: `[Errore: ${err.message}]`, finish: "Error", tokCount: 0, contentLogprobs: [] });
             setStatus(`Errore ${branch}: ${err.message}`, true);
             break;
           }
 
-          // Mostra subito la continuazione appena arrivata
-          target.innerHTML = results
-            .map(txt => `<div class="cont-item">${highlightFirstTokenIfOnlyB(txt, branch)}</div>`)
-            .join("") + (i + 1 < count ? `<div class="muted" style="margin-top:8px;">Generazione ${i + 2}/${count} in corso…</div>` : "");
+          target.innerHTML =
+            results
+              .map(
+                (r, idx) => `
+                  <div class="cont-item">
+                    <div class="cont-card-head">
+                      <span>#${idx + 1} · ${r.tokCount} tokens · ${r.finish}</span>
+                    </div>
+                    ${prefix ? `<div class="cont-prefix">${escapeHtml(prefix)}</div>` : ""}
+                    <div>${renderHighlightedTokens(r.txt, r.contentLogprobs, branch)}</div>
+                  </div>`
+              )
+              .join("") +
+            (i + 1 < count
+              ? `<div class="muted" style="margin-top:8px;">Generazione ${i + 2}/${count} in corso…</div>`
+              : "");
         }
-        if (!els.statusPill.classList.contains("error")) {
+        if (!els.statusPill.classList.contains("error") && !controller.signal.aborted) {
           setStatus("Live · OK");
         }
       } finally {
-        btn.disabled = false;
+        abortControllers[branch] = null;
         btn.textContent = origLabel;
+        btn.classList.remove("btn-stop");
       }
     }
 
