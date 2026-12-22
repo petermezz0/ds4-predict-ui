@@ -372,6 +372,53 @@
       color: #b91c1c !important;
       border-color: #fca5a5 !important;
     }
+    
+    [data-theme="dark"] {
+      --bg: #121118;
+      --card: #1b1a24;
+      --border: #2e2c3d;
+      --text: #eceaf6;
+      --muted: #9893b2;
+      --a-color: #8b83f5;
+      --a-soft: rgba(139, 131, 245, 0.16);
+      --b-color: #34d399;
+      --b-soft: rgba(52, 211, 153, 0.16);
+      --danger: #f87171;
+    }
+
+    /* Piccoli ritocchi per i pochi colori fissi rimasti hardcodati */
+    [data-theme="dark"] select,
+    [data-theme="dark"] input[type="text"],
+    [data-theme="dark"] input[type="number"],
+    [data-theme="dark"] textarea,
+    [data-theme="dark"] button:not(.btn-primary):not(.btn-a):not(.btn-b):not(.btn-link),
+    [data-theme="dark"] .cont-item {
+      background: #23212e;
+      color: var(--text);
+    }
+    [data-theme="dark"] .ab-box,
+    [data-theme="dark"] .cont-card,
+    [data-theme="dark"] .cutoff-row td {
+      background: #16151e;
+    }
+    [data-theme="dark"] .tok-pill,
+    [data-theme="dark"] .bar-bg {
+      background: #2b2938;
+    }
+    [data-theme="dark"] tr.token-row:hover {
+      background: #232130;
+    }
+    [data-theme="dark"] td {
+      border-bottom-color: #262433;
+    }
+    [data-theme="dark"] tr.token-row.only-b .tok-pill,
+    [data-theme="dark"] .tok-only-b {
+      color: #6ee7b7;
+    }
+    [data-theme="dark"] .cont-card-head,
+    [data-theme="dark"] .cont-prefix {
+      color: var(--muted);
+    }
   </style>
 </head>
 <body>
@@ -454,10 +501,13 @@
     <div class="card">
       <div class="header-row">
         <h2>Next token</h2>
-        <span class="status-pill" id="statusPill">
-          <span class="status-dot"></span>
-          <span id="statusText">Pronto</span>
-        </span>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <button id="themeToggle" title="Cambia tema" style="padding: 4px 8px; font-size: 12px;">🌙 Dark</button>
+          <span class="status-pill" id="statusPill">
+            <span class="status-dot"></span>
+            <span id="statusText">Pronto</span>
+          </span>
+        </div>
       </div>
 
       <div class="ab-cards">
@@ -969,6 +1019,18 @@
       const isHidden = els.contGrid.style.display === "none";
       els.contGrid.style.display = isHidden ? "grid" : "none";
       els.btnToggleCont.textContent = isHidden ? "Hide results" : "Show results";
+    });
+    
+    const themeToggle = document.getElementById("themeToggle");
+    function applyTheme(dark) {
+      document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      themeToggle.textContent = dark ? "☀️ Light" : "🌙 Dark";
+      localStorage.setItem("ds_theme", dark ? "dark" : "light");
+    }
+    applyTheme(localStorage.getItem("ds_theme") === "dark");
+    themeToggle.addEventListener("click", () => {
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      applyTheme(!isDark);
     });
   </script>
 </body>
