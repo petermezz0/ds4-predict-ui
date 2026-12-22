@@ -834,11 +834,23 @@
         .replace(/ /g, "·");
     }
 
-    function computeDistribution(rawEntries, minPA, minPB) {
-      const sorted = [...rawEntries].sort((a, b) => b.prob - a.prob);
-      const topProb = sorted.length ? sorted[0].prob : 0;
-      const cutA = topProb * minPA;
-      const cutB = topProb * minPB;
+function computeDistribution(rawEntries, minPA, minPB) {
+   const temp = Math.max(0.01, parseFloat(els.tempNum.value) || 1.0);
+   const maxLp = Math.max(...rawEntries.map(e => e.logprob));
+   const scaled = rawEntries.map(e => ({
+     ...e,
+     _w: Math.exp((e.logprob - maxLp) / temp),
+   }));
+   const sumW = scaled.reduce((acc, e) => acc + e._w, 0) || 1;
+   const totalRaw = rawEntries.reduce((acc, e) => acc + Math.exp(e.logprob), 0);
+   const normFactor = Math.min(1, totalRaw); // conserva la massa dei top-k catturati
+
+   const sorted = scaled
+     .map(e => ({ ...e, prob: (e._w / sumW) * normFactor }))
+     .sort((a, b) => b.prob - a.prob);
+   const topProb = sorted.length ? sorted[0].prob : 0;
+   const cutA = topProb * minPA;
+   const cutB = topProb * minPB;
 
       let sumA = 0, sumB = 0;
       let keptA = 0, keptB = 0;
@@ -1417,8 +1429,18 @@
       document.getElementById("assistantReplyLabel").textContent = isRaw ? "Continuation so far" : "Assistant reply so far";
       document.getElementById("directReplyHint").style.display = isRaw ? "none" : "block";
     }
+    
    els.chatMode.addEventListener("change", updateModeLabels);
    updateModeLabels();
+   els.tempRange.addEventListener("input", () => {
+     els.tempNum.value = els.tempRange.value;
+     renderDistribution();
+   });
+   
+   els.tempNum.addEventListener("input", () => {
+     els.tempRange.value = els.tempNum.value;
+     renderDistribution();
+   });
   </script>
 </body>
 </html>
