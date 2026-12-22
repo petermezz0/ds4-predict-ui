@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DwarfStar Predict — min-p A/B Inspector</title>
+  <style>
+    :root {
+      --bg: #f6f5fb;
+      --card: #ffffff;
+      --border: #e4e1f0;
+      --text: #1f1d2b;
+      --muted: #6c6884;
+      --a-color: #5b52d6;
+      --a-soft: #eeecfc;
+      --b-color: #0e9f6e;
+      --b-soft: #e6f7f1;
+      --danger: #d9534f;
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .app {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .app { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: 0 2px 10px rgba(31, 29, 43, 0.03);
+    }
+
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    .muted { color: var(--muted); font-size: 12px; }
+    .mono { font-family: var(--mono); }
+
+    select, input[type="text"], input[type="number"], textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 13.5px;
+      color: var(--text);
+      background: #fff;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 82px;
+      line-height: 1.45;
+    }
+
+    .field { margin-bottom: 14px; }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    button:hover:not(:disabled) { background: #f3f2fa; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--a-color);
+      color: #fff;
+      border-color: var(--a-color);
+    }
+    .btn-primary:hover:not(:disabled) { background: #4a41c4; }
+
+    .btn-a {
+      background: var(--a-soft);
+      color: var(--a-color);
+      border-color: #d6d2f7;
+    }
+    .btn-a:hover:not(:disabled) { background: #e3dffa; }
+
+    .btn-b {
+      background: var(--b-soft);
+      color: var(--b-color);
+      border-color: #bde8d9;
+    }
+    .btn-b:hover:not(:disabled) { background: #d6f1e7; }
+
+    .btn-link {
+      border: none;
+      background: transparent;
+      color: var(--a-color);
+      padding: 2px 4px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: 1fr 72px;
+      gap: 10px;
+      align-items: center;
+    }
+
+    input[type="range"] { width: 100%; accent-color: var(--a-color); }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--b-color);
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--b-color);
+    }
+    .status-pill.error { color: var(--danger); }
+    .status-pill.error .status-dot { background: var(--danger); }
+
+    .ab-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .ab-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: #faf9fd;
+    }
+
+    .ab-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .badge.a { background: var(--a-soft); color: var(--a-color); }
+    .badge.b { background: var(--b-soft); color: var(--b-color); }
+
+    .kept-num {
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .kept-num.a { color: var(--a-color); }
+    .kept-num.b { color: var(--b-color); }
+
+    .bar-bg {
+      height: 5px;
+      border-radius: 99px;
+      background: #e9e7f3;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+    .bar-fill.a { height: 100%; background: var(--a-color); }
+    .bar-fill.b { height: 100%; background: var(--b-color); }
+
+    .controls-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .inline-ctrl {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .inline-ctrl input, .inline-ctrl select {
+      width: auto;
+      padding: 5px 8px;
+      font-size: 12.5px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      text-align: left;
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 600;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    td {
+      padding: 7px 6px;
+      border-bottom: 1px solid #f1eff8;
+    }
+    tr.token-row { cursor: pointer; }
+    tr.token-row:hover { background: #f8f7fc; }
+    tr.token-row.only-b { background: rgba(14, 159, 110, 0.05); }
+    tr.token-row.dropped { opacity: 0.5; }
+
+    .tok-pill {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: #f2f1f8;
+      white-space: pre;
+    }
+    tr.token-row.only-b .tok-pill {
+      background: var(--b-soft);
+      color: #097a54;
+    }
+
+    .prob-cell {
+      position: relative;
+      min-width: 110px;
+    }
+    .prob-bar {
+      position: absolute;
+      right: 0;
+      top: 4px;
+      bottom: 4px;
+      background: var(--a-soft);
+      border-radius: 4px;
+      z-index: 0;
+    }
+    .prob-val {
+      position: relative;
+      z-index: 1;
+      font-weight: 600;
+      color: var(--a-color);
+    }
+
+    .cutoff-row td {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 6px;
+      background: #faf9fd;
+      border-bottom: 1px solid var(--border);
+    }
+    .cutoff-a td { color: var(--a-color); }
+    .cutoff-b td { color: var(--b-color); }
+
+    .continuations {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 720px) {
+      .continuations { grid-template-columns: 1fr; }
+    }
+    .cont-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      background: #faf9fd;
+    }
+    .cont-item {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 8px;
+      font-size: 13px;
+      white-space: pre-wrap;
+    }
+
+    .conn-box {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- COLONNA SINISTRA -->
+    <div class="card">
+      <div class="header-row">
+        <h2>Input</h2>
+        <select id="chatMode" style="width: auto; font-size: 12px; padding: 5px 8px;">
+          <option value="direct">Chat · direct reply</option>
+          <option value="raw">Raw prompt</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <div class="header-row" style="margin-bottom: 4px;">
+          <label for="userPrompt" style="margin: 0;">User prompt</label>
+          <button class="btn-link" id="clearBoth">Clear both</button>
+        </div>
+        <textarea id="userPrompt">Scrivi un racconto breve di qualità letteraria</textarea>
+      </div>
+
+      <div class="field">
+        <div class="header-row" style="margin-bottom: 4px;">
+          <label for="assistantReply" style="margin: 0;">Assistant reply so far</label>
+          <button class="btn-link" id="undoToken">Undo token</button>
+        </div>
+        <textarea id="assistantReply">La vecchia casa del faro</textarea>
+        <div class="muted" style="margin-top: 6px; font-style: italic;">
+          Mistral normally reasons first. Direct reply inserts <code>[THINK][/THINK]</code> before your text.
+        </div>
+      </div>
+
+      <div class="btn-row" style="margin-bottom: 18px;">
+        <button class="btn-primary" id="btnSampleOne">Sample one</button>
+        <button id="btnRun">▶ Run</button>
+        <button class="btn-link" id="clearReply" style="margin-left: auto;">Clear reply</button>
+      </div>
+
+      <div style="border-top: 1px solid var(--border); padding-top: 14px;">
+        <div class="header-row" style="margin-bottom: 10px;">
+          <h2 style="font-size: 15px;">Sampling</h2>
+          <button class="btn-link" id="resetSampling">Reset</button>
+        </div>
+
+        <div class="field">
+          <label for="tempRange">Temperature</label>
+          <div class="slider-row">
+            <input type="range" id="tempRange" min="0.1" max="2.0" step="0.05" value="1" />
+            <input type="number" id="tempNum" min="0.1" max="2.0" step="0.05" value="1" />
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="field" style="margin-bottom: 0;">
+            <label for="minPA">A · min-p</label>
+            <input type="number" id="minPA" min="0" max="1" step="0.005" value="0.05" />
+          </div>
+          <div class="field" style="margin-bottom: 0;">
+            <label for="minPB">B · min-p</label>
+            <input type="number" id="minPB" min="0" max="1" step="0.001" value="0.005" />
+          </div>
+        </div>
+      </div>
+
+      <div class="conn-box">
+        <label for="serverUrl">ds4_server endpoint (OpenAI-compatible)</label>
+        <input type="text" id="serverUrl" class="mono" value="http://127.0.0.1:8080" />
+        <div style="display: grid; grid-template-columns: 1fr 90px; gap: 8px; margin-top: 8px;">
+          <input type="text" id="modelName" class="mono" placeholder="model (opzionale)" value="" />
+          <input type="number" id="topLogprobs" min="5" max="100" value="40" title="top_logprobs richiesti" />
+        </div>
+        <div class="muted" style="margin-top: 6px;">
+          Suggerimento: se apri questo file come <code>file://</code> e hai errori CORS, avvia <code>python3 -m http.server</code> nella stessa cartella.
+        </div>
+      </div>
+    </div>
+
+    <!-- COLONNA DESTRA -->
+    <div class="card">
+      <div class="header-row">
+        <h2>Next token</h2>
+        <span class="status-pill" id="statusPill">
+          <span class="status-dot"></span>
+          <span id="statusText">Pronto</span>
+        </span>
+      </div>
+
+      <div class="ab-cards">
+        <div class="ab-box">
+          <div class="ab-top">
+            <span class="badge a">A &nbsp;min-p <span id="labelMinPA">0.05</span></span>
+            <span class="kept-num a"><span id="keptA">0</span> kept</span>
+          </div>
+          <div class="bar-bg"><div class="bar-fill a" id="barA" style="width: 0%;"></div></div>
+          <div class="muted" id="statsA">0% probability removed · 0% cutoff</div>
+        </div>
+
+        <div class="ab-box">
+          <div class="ab-top">
+            <span class="badge b">B &nbsp;min-p <span id="labelMinPB">0.005</span></span>
+            <span class="kept-num b"><span id="keptB">0</span> kept</span>
+          </div>
+          <div class="bar-bg"><div class="bar-fill b" id="barB" style="width: 0%;"></div></div>
+          <div class="muted" id="statsB">0% probability removed · 0% cutoff</div>
+        </div>
+      </div>
+
+      <div class="controls-strip">
+        <div class="inline-ctrl">
+          <span>Continuations</span>
+          <select id="numCont">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="4" selected>4</option>
+          </select>
+          <span style="margin-left: 8px;">Max new tokens</span>
+          <input type="number" id="maxTokens" min="1" max="512" value="64" style="width: 68px;" />
+        </div>
+        <div class="btn-row">
+          <button class="btn-a" id="btnGenA">Generate A</button>
+          <button class="btn-b" id="btnGenB">Generate B</button>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 140px; gap: 8px; margin-bottom: 10px;">
+        <input type="text" id="filterInput" placeholder="Find a token..." />
+        <select id="filterMode">
+          <option value="all">All tokens</option>
+          <option value="a">Kept by A</option>
+          <option value="b">Kept by B</option>
+          <option value="only_b">Only B (green)</option>
+        </select>
+      </div>
+
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Token</th>
+              <th class="num">Probability</th>
+              <th class="num">Relative</th>
+              <th class="num" style="color: var(--a-color);">After A</th>
+              <th class="num" style="color: var(--b-color);">After B</th>
+            </tr>
+          </thead>
+          <tbody id="tokenTableBody">
+            <tr>
+              <td colspan="6" class="muted" style="text-align: center; padding: 26px;">
+                Premi <strong>▶ Run</strong> per leggere la distribuzione dei prossimi token dal tuo <code>ds4_server</code>.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="continuations" id="contGrid" style="display: none;">
+        <div class="cont-card">
+          <div class="badge a">Continuations A (min-p <span id="contMinPA">0.05</span>)</div>
+          <div id="contListA"></div>
+        </div>
+        <div class="cont-card">
+          <div class="badge b">Continuations B (min-p <span id="contMinPB">0.005</span>)</div>
+          <div id="contListB"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const els = {
+      chatMode: document.getElementById("chatMode"),
+      userPrompt: document.getElementById("userPrompt"),
+      assistantReply: document.getElementById("assistantReply"),
+      clearBoth: document.getElementById("clearBoth"),
+      clearReply: document.getElementById("clearReply"),
+      undoToken: document.getElementById("undoToken"),
+      btnSampleOne: document.getElementById("btnSampleOne"),
+      btnRun: document.getElementById("btnRun"),
+      resetSampling: document.getElementById("resetSampling"),
+      tempRange: document.getElementById("tempRange"),
+      tempNum: document.getElementById("tempNum"),
+      minPA: document.getElementById("minPA"),
+      minPB: document.getElementById("minPB"),
+      serverUrl: document.getElementById("serverUrl"),
+      modelName: document.getElementById("modelName"),
+      topLogprobs: document.getElementById("topLogprobs"),
+      statusPill: document.getElementById("statusPill"),
+      statusText: document.getElementById("statusText"),
+      labelMinPA: document.getElementById("labelMinPA"),
+      labelMinPB: document.getElementById("labelMinPB"),
+      keptA: document.getElementById("keptA"),
+      keptB: document.getElementById("keptB"),
+      barA: document.getElementById("barA"),
+      barB: document.getElementById("barB"),
+      statsA: document.getElementById("statsA"),
+      statsB: document.getElementById("statsB"),
+      numCont: document.getElementById("numCont"),
+      maxTokens: document.getElementById("maxTokens"),
+      btnGenA: document.getElementById("btnGenA"),
+      btnGenB: document.getElementById("btnGenB"),
+      filterInput: document.getElementById("filterInput"),
+      filterMode: document.getElementById("filterMode"),
+      tokenTableBody: document.getElementById("tokenTableBody"),
+      contGrid: document.getElementById("contGrid"),
+      contMinPA: document.getElementById("contMinPA"),
+      contMinPB: document.getElementById("contMinPB"),
+      contListA: document.getElementById("contListA"),
+      contListB: document.getElementById("contListB"),
+    };
+
+    let tokenHistory = [];
+    let lastTokens = [];
+
+    function setStatus(text, isError = false) {
+      els.statusText.textContent = text;
+      els.statusPill.classList.toggle("error", isError);
+    }
+
+    function buildPrompt() {
+      const user = els.userPrompt.value;
+      const reply = els.assistantReply.value;
+      if (els.chatMode.value === "raw") {
+        return user + reply;
+      }
+      return `<s>[INST]${user}[/INST][THINK][/THINK]${reply}`;
+    }
+
+    function visualizeToken(tok) {
+      return tok
+        .replace(/\n/g, "↵")
+        .replace(/\r/g, "␍")
+        .replace(/\t/g, "→")
+        .replace(/ /g, "·");
+    }
+
+    function computeDistribution(rawEntries, minPA, minPB) {
+      const sorted = [...rawEntries].sort((a, b) => b.prob - a.prob);
+      const topProb = sorted.length ? sorted[0].prob : 0;
+      const cutA = topProb * minPA;
+      const cutB = topProb * minPB;
+
+      let sumA = 0, sumB = 0;
+      let keptA = 0, keptB = 0;
+
+      for (const item of sorted) {
+        item.rel = topProb > 0 ? item.prob / topProb : 0;
+        item.keepA = item.prob >= cutA;
+        item.keepB = item.prob >= cutB;
+        if (item.keepA) { sumA += item.prob; keptA++; }
+        if (item.keepB) { sumB += item.prob; keptB++; }
+      }
+
+      for (const item of sorted) {
+        item.afterA = item.keepA && sumA > 0 ? item.prob / sumA : 0;
+        item.afterB = item.keepB && sumB > 0 ? item.prob / sumB : 0;
+      }
+
+      return { sorted, topProb, cutA, cutB, sumA, sumB, keptA, keptB };
+    }
+
+    function renderDistribution() {
+      const minPA = parseFloat(els.minPA.value) || 0;
+      const minPB = parseFloat(els.minPB.value) || 0;
+      els.labelMinPA.textContent = minPA;
+      els.labelMinPB.textContent = minPB;
+      els.contMinPA.textContent = minPA;
+      els.contMinPB.textContent = minPB;
+
+      if (!lastTokens.length) return;
+
+      const d = computeDistribution(lastTokens, minPA, minPB);
+
+      els.keptA.textContent = d.keptA;
+      els.keptB.textContent = d.keptB;
+      const remA = Math.max(0, (1 - d.sumA) * 100);
+      const remB = Math.max(0, (1 - d.sumB) * 100);
+      els.barA.style.width = `${Math.min(100, d.sumA * 100)}%`;
+      els.barB.style.width = `${Math.min(100, d.sumB * 100)}%`;
+      els.statsA.textContent = `${remA.toFixed(2)}% probability removed · ${(d.cutA * 100).toFixed(2)}% cutoff`;
+      els.statsB.textContent = `${remB.toFixed(2)}% probability removed · ${(d.cutB * 100).toFixed(2)}% cutoff`;
+
+      const query = els.filterInput.value.toLowerCase();
+      const mode = els.filterMode.value;
+      const tbody = els.tokenTableBody;
+      tbody.innerHTML = "";
+
+      let shownCutoffA = false;
+      let shownCutoffB = false;
+
+      d.sorted.forEach((item, idx) => {
+        if (query && !item.token.toLowerCase().includes(query)) return;
+        if (mode === "a" && !item.keepA) return;
+        if (mode === "b" && !item.keepB) return;
+        if (mode === "only_b" && (!item.keepB || item.keepA)) return;
+
+        if (!shownCutoffA && !item.keepA && mode === "all" && !query) {
+          shownCutoffA = true;
+          const trCut = document.createElement("tr");
+          trCut.className = "cutoff-row cutoff-a";
+          trCut.innerHTML = `<td colspan="6">A cutoff (min-p ${minPA})</td>`;
+          tbody.appendChild(trCut);
+        }
+        if (!shownCutoffB && !item.keepB && mode === "all" && !query) {
+          shownCutoffB = true;
+          const trCut = document.createElement("tr");
+          trCut.className = "cutoff-row cutoff-b";
+          trCut.innerHTML = `<td colspan="6">B cutoff (min-p ${minPB})</td>`;
+          tbody.appendChild(trCut);
+        }
+
+        const tr = document.createElement("tr");
+        tr.className = "token-row";
+        if (item.keepB && !item.keepA) tr.classList.add("only-b");
+        if (!item.keepB) tr.classList.add("dropped");
+
+        const barW = Math.min(100, item.prob * 100);
+        tr.innerHTML = `
+          <td class="muted">${idx + 1}</td>
+          <td><span class="tok-pill">${escapeHtml(visualizeToken(item.token))}</span></td>
+          <td class="num prob-cell">
+            <div class="prob-bar" style="width:${barW}%"></div>
+            <span class="prob-val">${(item.prob * 100).toFixed(2)}%</span>
+          </td>
+          <td class="num">${(item.rel * 100).toFixed(2)}%</td>
+          <td class="num" style="color:${item.keepA ? "var(--a-color)" : "var(--muted)"}">
+            ${item.keepA ? (item.afterA * 100).toFixed(2) + "%" : "—"}
+          </td>
+          <td class="num" style="color:${item.keepB ? "var(--b-color)" : "var(--muted)"}">
+            ${item.keepB ? (item.afterB * 100).toFixed(2) + "%" : "—"}
+          </td>
+        `;
+        tr.title = "Clicca per aggiungere questo token alla risposta";
+        tr.addEventListener("click", () => {
+          tokenHistory.push(els.assistantReply.value);
+          els.assistantReply.value += item.token;
+          fetchNextTokens();
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function fetchNextTokens() {
+      const baseUrl = els.serverUrl.value.replace(/\/+$/, "");
+      const temp = parseFloat(els.tempNum.value) || 1.0;
+      const topK = parseInt(els.topLogprobs.value, 10) || 40;
+      const body = {
+        prompt: buildPrompt(),
+        max_tokens: 1,
+        temperature: temp,
+        top_p: 1.0,
+        logprobs: topK,
+        echo: false,
+        think: false,
+        thinking: { type: "disabled" },
+      };
+      if (els.modelName.value.trim()) {
+        body.model = els.modelName.value.trim();
+      }
+
+      setStatus("Caricamento…");
+      els.btnRun.disabled = true;
+
+      try {
+        const res = await fetch(`${baseUrl}/v1/completions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        const choice = data.choices?.[0];
+        const topLog = choice?.logprobs?.top_logprobs?.[0];
+        if (!topLog) {
+          throw new Error("Il server non ha restituito top_logprobs.");
+        }
+
+        let entries = Object.entries(topLog).map(([token, logprob]) => ({
+          token,
+          logprob,
+          prob: Math.exp(logprob),
+        }));
+
+        const total = entries.reduce((acc, e) => acc + e.prob, 0);
+        if (total > 1) {
+          entries = entries.map(e => ({ ...e, prob: e.prob / total }));
+        }
+
+        lastTokens = entries;
+        renderDistribution();
+        setStatus("Live · OK");
+      } catch (err) {
+        setStatus(`Errore: ${err.message}`, true);
+      } finally {
+        els.btnRun.disabled = false;
+      }
+    }
+
+    async function sampleOneFromA() {
+      if (!lastTokens.length) await fetchNextTokens();
+      if (!lastTokens.length) return;
+      const d = computeDistribution(lastTokens, parseFloat(els.minPA.value) || 0, parseFloat(els.minPB.value) || 0);
+      const kept = d.sorted.filter(t => t.keepA);
+      let r = Math.random();
+      let picked = kept[0] || d.sorted[0];
+      for (const item of kept) {
+        r -= item.afterA;
+        if (r <= 0) { picked = item; break; }
+      }
+      tokenHistory.push(els.assistantReply.value);
+      els.assistantReply.value += picked.token;
+      await fetchNextTokens();
+    }
+
+    async function generateContinuations(branch) {
+      const baseUrl = els.serverUrl.value.replace(/\/+$/, "");
+      const count = parseInt(els.numCont.value, 10) || 4;
+      const maxTokens = parseInt(els.maxTokens.value, 10) || 64;
+      const temp = parseFloat(els.tempNum.value) || 1.0;
+      const minP = parseFloat(branch === "A" ? els.minPA.value : els.minPB.value) || 0;
+
+      els.contGrid.style.display = "grid";
+      const target = branch === "A" ? els.contListA : els.contListB;
+      target.innerHTML = `<div class="muted" style="margin-top:8px;">Generazione in corso…</div>`;
+      setStatus(`Generazione ${branch}…`);
+
+      const results = [];
+      for (let i = 0; i < count; i++) {
+        const body = {
+          prompt: buildPrompt(),
+          max_tokens: maxTokens,
+          temperature: temp,
+          top_p: 1.0,
+          min_p: minP,
+          think: false,
+          thinking: { type: "disabled" },
+        };
+        if (els.modelName.value.trim()) body.model = els.modelName.value.trim();
+
+        try {
+          const res = await fetch(`${baseUrl}/v1/completions`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          results.push(data.choices?.[0]?.text || "");
+        } catch (err) {
+          results.push(`[Errore: ${err.message}]`);
+          break;
+        }
+      }
+
+      target.innerHTML = results
+        .map(txt => `<div class="cont-item">${escapeHtml(txt)}</div>`)
+        .join("");
+      setStatus("Live · OK");
+    }
+
+    // Eventi
+    els.tempRange.addEventListener("input", () => { els.tempNum.value = els.tempRange.value; });
+    els.tempNum.addEventListener("input", () => { els.tempRange.value = els.tempNum.value; });
+    els.minPA.addEventListener("input", renderDistribution);
+    els.minPB.addEventListener("input", renderDistribution);
+    els.filterInput.addEventListener("input", renderDistribution);
+    els.filterMode.addEventListener("change", renderDistribution);
+
+    els.resetSampling.addEventListener("click", () => {
+      els.tempRange.value = 1;
+      els.tempNum.value = 1;
+      els.minPA.value = 0.05;
+      els.minPB.value = 0.005;
+      renderDistribution();
+    });
+
+    els.clearBoth.addEventListener("click", () => {
+      tokenHistory.push(els.assistantReply.value);
+      els.userPrompt.value = "";
+      els.assistantReply.value = "";
+    });
+    els.clearReply.addEventListener("click", () => {
+      tokenHistory.push(els.assistantReply.value);
+      els.assistantReply.value = "";
+    });
+    els.undoToken.addEventListener("click", () => {
+      if (tokenHistory.length) {
+        els.assistantReply.value = tokenHistory.pop();
+        fetchNextTokens();
+      }
+    });
+
+    els.btnRun.addEventListener("click", fetchNextTokens);
+    els.btnSampleOne.addEventListener("click", sampleOneFromA);
+    els.btnGenA.addEventListener("click", () => generateContinuations("A"));
+    els.btnGenB.addEventListener("click", () => generateContinuations("B"));
+  </script>
+</body>
+</html>
