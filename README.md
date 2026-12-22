@@ -7,11 +7,15 @@ A lightweight local web UI and a minimal patch for `ds4-server` ([antirez/ds4](h
 > **Note & Credits:** This project is an independent replica inspired by [**Salvatore Sanfilippo's (antirez) video**](https://youtu.be/vWOQFvroB1I) on the `min-p` sampling dilemma. The official tool shown in the video (*DwarfStar Predict*) is currently an internal tool that has not been released yet. This implementation contains no private code: it exclusively uses functions already available in the public `ds4` codebase (`ds4_session_top_logprobs` and `ds4_token_text`).
 
 ## Features
-- Displays **top logprobs** for the next token with `Probability`, `Relative`, **`After A`** (`min-p 0.05`), and **`After B`** (`min-p 0.005`).
-- Highlights in green the tokens that only survive under the more permissive filter (**B**).
-- Lets you click any token in the table to append it to the reply and inspect how the distribution shifts on the next step.
-- Generates parallel continuations for **A** and **B** (`Generate A` / `Generate B`) with adjustable **Temperature**.
-- Supports both **`Chat · direct reply`** mode (inserts `<s>[INST]...[/INST][THINK][/THINK]...`) and **`Raw prompt`** mode.
+
+- **Side-by-Side A/B Sampling Comparison:** Compare two sampling configurations (**A** and **B**) in real time against a `ds4_server` backend, with independent `min-p`, `top-p`, and `top-k` parameters, shared `temperature`, and optional fixed `seed` for reproducible runs (`base_seed + i` across multiple continuations).
+- **Live Next-Token Distribution & Filtering:** Inspect the top next-token candidates with raw probability, relative probability (vs. top-1), and renormalized probabilities after both **A** and **B** cutoffs. Search tokens by text or filter by status (*All*, *Kept by A*, *Kept by B*, *Only B*).
+- **Interactive Token Stepping:** Click any token in the table to append it to the assistant reply and immediately fetch the next step, use **Sample one** to draw from distribution **A**, or step back with **Undo token**.
+- **Entropy & Distribution Chart:** Live Shannon entropy (in bits) with a confidence hint, paired with a compact SVG bar chart (square-root scaled for readability) showing the top 40 tokens and dashed cutoff markers for **A** and **B**.
+- **Full-Continuation Token Highlighting:** Powered by step-by-step `content` logprobs from the patched `ds4_server`, tokens in **B** continuations that would have been cut by **A**'s `min-p` threshold are highlighted in green with tooltips showing absolute and relative probabilities.
+- **Continuation Controls & Metrics:** Stream multiple continuations progressively with real-time **Stop A / Stop B** cancellation (`AbortController`), hide/show toggle, per-card metrics (`% cut by A`, average logprob, token count, and finish reason), and a **Use as reply** button to promote any continuation into the active prompt.
+- **Branching (Session Snapshots):** Save and restore snapshots of prompts, replies, sampling parameters, token distributions, and continuations directly in `localStorage`.
+- **Export & Modes:** Switch between **Chat · direct reply** (inserts `<s>[INST]...[/INST][THINK][/THINK]`) and **Raw prompt** modes, toggle between **Light** and **Dark** themes (persisted in `localStorage`), and export experiments as **JSON** or **Markdown**.
 
 ## Cross-Platform Compatibility
 Both `dwarfstar_predict.html` (pure HTML/CSS/JS, zero dependencies) and `patch_ds4_server.py` are OS- and GPU-backend-agnostic. The patch only modifies `ds4_server.c`, so it works across all backends supported by `ds4`: **Metal** (macOS), **CUDA** (NVIDIA), **ROCm** (AMD / Strix Halo), and **CPU**.
