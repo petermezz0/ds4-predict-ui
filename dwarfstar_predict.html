@@ -419,6 +419,93 @@
     [data-theme="dark"] .cont-prefix {
       color: var(--muted);
     }
+    [data-theme="dark"] .ab-box,
+    [data-theme="dark"] .cont-card,
+    [data-theme="dark"] .cutoff-row td,
+    [data-theme="dark"] .entropy-bar,
+    [data-theme="dark"] .dist-chart {
+      background: #16151e;
+    }
+    [data-theme="dark"] .branch-item {
+      background: #16151e;
+    }
+    
+    .entropy-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #faf9fd;
+      font-size: 12.5px;
+    }
+    .dist-chart {
+      width: 100%;
+      height: 82px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #faf9fd;
+      padding: 6px 8px;
+      display: none;
+    }
+    .cont-metrics {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    
+    .branch-box {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .branch-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+      max-height: 190px;
+      overflow-y: auto;
+    }
+    .branch-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      background: #faf9fd;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .branch-meta {
+      min-width: 0;
+      flex: 1;
+      cursor: pointer;
+    }
+    .branch-title {
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .branch-sub {
+      color: var(--muted);
+      font-size: 11px;
+      margin-top: 2px;
+    }
   </style>
 </head>
 <body>
@@ -482,6 +569,45 @@
             <input type="number" id="minPB" min="0" max="1" step="0.001" value="0.005" />
           </div>
         </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;">
+          <div class="field" style="margin-bottom: 0;">
+            <label for="topPA">A · top-p</label>
+            <input type="number" id="topPA" min="0.01" max="1" step="0.01" value="1" />
+          </div>
+          <div class="field" style="margin-bottom: 0;">
+            <label for="topPB">B · top-p</label>
+            <input type="number" id="topPB" min="0.01" max="1" step="0.01" value="1" />
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;">
+          <div class="field" style="margin-bottom: 0;">
+            <label for="topKA">A · top-k (0 = off)</label>
+            <input type="number" id="topKA" min="0" max="100" step="1" value="0" />
+          </div>
+          <div class="field" style="margin-bottom: 0;">
+            <label for="topKB">B · top-k (0 = off)</label>
+            <input type="number" id="topKB" min="0" max="100" step="1" value="0" />
+          </div>
+        </div>
+
+        <div class="field" style="margin-top: 10px; margin-bottom: 0;">
+          <div class="header-row" style="margin-bottom: 4px;">
+            <label for="seedInput" style="margin: 0;">Seed (0 = random)</label>
+            <button class="btn-link" id="btnRandSeed" type="button">Random</button>
+          </div>
+          <input type="number" id="seedInput" min="0" step="1" value="0" class="mono" />
+        </div>
+      </div>
+      
+      <div class="branch-box">
+        <div class="header-row" style="margin-bottom: 4px;">
+          <h2 style="font-size: 15px;">Branches</h2>
+          <button class="btn-link" id="btnSaveBranch">+ Save branch</button>
+        </div>
+        <div class="muted" id="branchEmpty">Nessun bivio salvato. Salva lo stato corrente per esplorare un'altra direzione senza perdere questa.</div>
+        <div class="branch-list" id="branchList"></div>
       </div>
 
       <div class="conn-box">
@@ -529,6 +655,17 @@
           <div class="muted" id="statsB">0% probability removed · 0% cutoff</div>
         </div>
       </div>
+      
+      <div class="entropy-bar" id="entropyBar" style="display: none;">
+        <div>
+          <strong>Entropy:</strong> <span id="entropyVal" class="mono">—</span> bits
+          <span id="entropyHint" class="muted" style="margin-left: 6px;"></span>
+        </div>
+        <div class="btn-row">
+          <button id="btnExportJson" style="padding: 4px 8px; font-size: 12px;">Export JSON</button>
+          <button id="btnExportMd" style="padding: 4px 8px; font-size: 12px;">Export MD</button>
+        </div>
+      </div>
 
       <div class="controls-strip">
         <div class="inline-ctrl">
@@ -558,7 +695,17 @@
           <div id="contListB"></div>
         </div>
       </div>
-
+      
+      <div id="distLegend" class="muted" style="display: none; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 11.5px;">
+        <span>Distribuzione probabilità dei primi 40 token (scala √)</span>
+        <span>
+          <span style="color: var(--a-color); font-weight: 600;">■</span> Kept A &nbsp;
+          <span style="color: var(--b-color); font-weight: 600;">■</span> Only B &nbsp;
+          <span style="opacity: 0.6;">■</span> Tagliati
+        </span>
+      </div>
+      
+      <svg class="dist-chart" id="distChart" viewBox="0 0 600 70" preserveAspectRatio="none"></svg>
       <div style="display: grid; grid-template-columns: 1fr 140px; gap: 8px; margin-bottom: 10px;">
         <input type="text" id="filterInput" placeholder="Find a token..." />
         <select id="filterMode">
@@ -636,10 +783,33 @@
       contListA: document.getElementById("contListA"),
       contListB: document.getElementById("contListB"),
       btnToggleCont: document.getElementById("btnToggleCont"),
+      entropyBar: document.getElementById("entropyBar"),
+      entropyVal: document.getElementById("entropyVal"),
+      entropyHint: document.getElementById("entropyHint"),
+      distChart: document.getElementById("distChart"),
+      btnExportJson: document.getElementById("btnExportJson"),
+      btnExportMd: document.getElementById("btnExportMd"),
+      distLegend: document.getElementById("distLegend"),
+      btnSaveBranch: document.getElementById("btnSaveBranch"),
+      branchEmpty: document.getElementById("branchEmpty"),
+      branchList: document.getElementById("branchList"),
+      topPA: document.getElementById("topPA"),
+      topPB: document.getElementById("topPB"),
+      topKA: document.getElementById("topKA"),
+      topKB: document.getElementById("topKB"),
+      seedInput: document.getElementById("seedInput"),
+      btnRandSeed: document.getElementById("btnRandSeed"),
     };
 
     let tokenHistory = [];
     let lastTokens = [];
+    let lastContinuations = { A: [], B: [] };
+    let branches = [];
+    try {
+      branches = JSON.parse(localStorage.getItem("ds_branches") || "[]");
+    } catch {
+      branches = [];
+    }
     const abortControllers = { A: null, B: null };
 
     function setStatus(text, isError = false) {
@@ -709,6 +879,43 @@
       els.barB.style.width = `${Math.min(100, d.sumB * 100)}%`;
       els.statsA.textContent = `${remA.toFixed(2)}% probability removed · ${(d.cutA * 100).toFixed(2)}% cutoff`;
       els.statsB.textContent = `${remB.toFixed(2)}% probability removed · ${(d.cutB * 100).toFixed(2)}% cutoff`;
+      // Entropia live (in bit) sui top token disponibili
+      let H = 0;
+      for (const item of d.sorted) {
+        if (item.prob > 0) H -= item.prob * Math.log2(item.prob);
+      }
+      els.entropyBar.style.display = "flex";
+      els.entropyVal.textContent = H.toFixed(2);
+      const hint = H < 0.8 ? "alta confidenza" : H < 2.2 ? "incertezza media" : "coda lunga / molto indeciso";
+      els.entropyHint.textContent = `(${hint})`;
+
+      // Grafico a barre SVG della distribuzione con linee di cutoff A e B
+      els.distChart.style.display = "block";
+      els.distLegend.style.display = "flex";
+      const nBars = Math.min(40, d.sorted.length);
+      const W = 600, Hsvg = 70;
+      const maxP = d.topProb || 1;
+      const barW = W / Math.max(1, nBars);
+      let svg = "";
+      let cutAX = null, cutBX = null;
+
+      for (let i = 0; i < nBars; i++) {
+        const it = d.sorted[i];
+        const bh = Math.max(2, Math.sqrt(it.prob / maxP) * (Hsvg - 10));
+        const x = i * barW + 1;
+        const y = Hsvg - bh;
+        const fill = it.keepA ? "var(--a-color)" : it.keepB ? "var(--b-color)" : "#cbd5e1";
+        svg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(2, barW - 2).toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${fill}" opacity="${it.keepB ? "0.9" : "0.45"}"></rect>`;
+        if (cutAX === null && !it.keepA) cutAX = i * barW;
+        if (cutBX === null && !it.keepB) cutBX = i * barW;
+      }
+      if (cutAX !== null) {
+        svg += `<line x1="${cutAX}" y1="0" x2="${cutAX}" y2="${Hsvg}" stroke="var(--a-color)" stroke-width="2" stroke-dasharray="3,2"/>`;
+      }
+      if (cutBX !== null) {
+        svg += `<line x1="${cutBX}" y1="0" x2="${cutBX}" y2="${Hsvg}" stroke="var(--b-color)" stroke-width="2" stroke-dasharray="3,2"/>`;
+      }
+      els.distChart.innerHTML = svg;
 
       const query = els.filterInput.value.toLowerCase();
       const mode = els.filterMode.value;
@@ -889,6 +1096,9 @@
       const maxTokens = parseInt(els.maxTokens.value, 10) || 64;
       const temp = parseFloat(els.tempNum.value) || 1.0;
       const minP = parseFloat(branch === "A" ? els.minPA.value : els.minPB.value) || 0;
+      const topP = parseFloat(branch === "A" ? els.topPA.value : els.topPB.value) || 1.0;
+      const topK = parseInt(branch === "A" ? els.topKA.value : els.topKB.value, 10) || 0;
+      const baseSeed = parseInt(els.seedInput.value, 10) || 0;
       const prefix = els.assistantReply.value || "";
 
       const origLabel = `Generate ${branch}`;
@@ -904,10 +1114,9 @@
       const badgeEl = branch === "A" ? els.contBadgeA : els.contBadgeB;
       const minPAVal = parseFloat(els.minPA.value) || 0;
       badgeEl.textContent =
-        branch === "A"
-          ? `A · min-p ${minP} · temp ${temp} · max ${maxTokens}`
-          : `B · min-p ${minP} · temp ${temp} · max ${maxTokens} · Cut by A at ${minPAVal}`;
-
+           branch === "A"
+              ? `A · min-p ${minP} · top-p ${topP} · top-k ${topK} · temp ${temp}`
+              : `B · min-p ${minP} · top-p ${topP} · top-k ${topK} · temp ${temp} · Cut by A at ${minPAVal}`;
       const target = branch === "A" ? els.contListA : els.contListB;
       target.innerHTML = `<div class="muted" style="margin-top:8px;">Generazione 1/${count} in corso…</div>`;
       setStatus(`Generazione ${branch} (1/${count})…`);
@@ -920,13 +1129,14 @@
             prompt: buildPrompt(),
             max_tokens: maxTokens,
             temperature: temp,
-            top_p: 1.0,
+            top_p: topP,
+            top_k: topK,
             min_p: minP,
             logprobs: 1,
             think: false,
             thinking: { type: "disabled" },
           };
-          if (els.modelName.value.trim()) body.model = els.modelName.value.trim();
+          if (baseSeed > 0) body.seed = baseSeed + i;
 
           try {
             const res = await fetch(`${baseUrl}/v1/completions`, {
@@ -952,18 +1162,38 @@
             break;
           }
 
+          lastContinuations[branch] = results;
+          const minPA = parseFloat(els.minPA.value) || 0;
           target.innerHTML =
             results
-              .map(
-                (r, idx) => `
+              .map((r, idx) => {
+                const lps = r.contentLogprobs || [];
+                let cutCount = 0;
+                let lpSum = 0;
+                for (const item of lps) {
+                  const p = Math.exp(item.logprob);
+                  const tp = Math.exp(item.top_logprob ?? item.logprob);
+                  if (p < tp * minPA) cutCount++;
+                  lpSum += item.logprob;
+                }
+                const cutPct = lps.length ? ((cutCount / lps.length) * 100).toFixed(0) : "0";
+                const avgLp = lps.length ? (lpSum / lps.length).toFixed(2) : "—";
+                const metricsHtml = lps.length
+                  ? `<span>${cutPct}% cut by A · avg lp ${avgLp}</span>`
+                  : `<span></span>`;
+                return `
                   <div class="cont-item">
                     <div class="cont-card-head">
                       <span>#${idx + 1} · ${r.tokCount} tokens · ${r.finish}</span>
                     </div>
                     ${prefix ? `<div class="cont-prefix">${escapeHtml(prefix)}</div>` : ""}
                     <div>${renderHighlightedTokens(r.txt, r.contentLogprobs, branch)}</div>
-                  </div>`
-              )
+                    <div class="cont-metrics">
+                      ${metricsHtml}
+                      <button class="btn-link" onclick="useAsReply('${branch}', ${idx})">Use as reply</button>
+                    </div>
+                  </div>`;
+              })
               .join("") +
             (i + 1 < count
               ? `<div class="muted" style="margin-top:8px;">Generazione ${i + 2}/${count} in corso…</div>`
@@ -993,6 +1223,11 @@
       els.minPA.value = 0.05;
       els.minPB.value = 0.005;
       renderDistribution();
+      els.topPA.value = 1;
+      els.topPB.value = 1;
+      els.topKA.value = 0;
+      els.topKB.value = 0;
+      els.seedInput.value = 0;
     });
 
     els.clearBoth.addEventListener("click", () => {
@@ -1031,6 +1266,141 @@
     themeToggle.addEventListener("click", () => {
       const isDark = document.documentElement.getAttribute("data-theme") === "dark";
       applyTheme(!isDark);
+    });
+    
+    function useAsReply(branch, idx) {
+      const r = lastContinuations[branch]?.[idx];
+      if (!r || !r.txt) return;
+      tokenHistory.push(els.assistantReply.value);
+      els.assistantReply.value += r.txt;
+      fetchNextTokens();
+    }
+
+    function downloadFile(name, content, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    els.btnExportJson.addEventListener("click", () => {
+      const payload = {
+        timestamp: new Date().toISOString(),
+        mode: els.chatMode.value,
+        user_prompt: els.userPrompt.value,
+        assistant_reply: els.assistantReply.value,
+        temperature: parseFloat(els.tempNum.value) || 1.0,
+        min_p_a: parseFloat(els.minPA.value) || 0,
+        min_p_b: parseFloat(els.minPB.value) || 0,
+        top_tokens: lastTokens,
+        continuations: lastContinuations,
+      };
+      downloadFile("dwarfstar_snapshot.json", JSON.stringify(payload, null, 2), "application/json");
+    });
+
+    els.btnExportMd.addEventListener("click", () => {
+      let md = `# DwarfStar Predict Snapshot\n\n`;
+      md += `- **Temperature:** ${els.tempNum.value}\n`;
+      md += `- **A min-p:** ${els.minPA.value} | **B min-p:** ${els.minPB.value}\n`;
+      md += `- **Entropy:** ${els.entropyVal.textContent} bits\n\n`;
+      md += `## Prompt\n\n${els.userPrompt.value}\n\n`;
+      md += `## Assistant reply so far\n\n${els.assistantReply.value}\n\n`;
+      if (lastContinuations.A.length) {
+        md += `## Continuations A (min-p ${els.minPA.value})\n\n`;
+        lastContinuations.A.forEach((r, i) => { md += `### #${i + 1}\n${r.txt}\n\n`; });
+      }
+      if (lastContinuations.B.length) {
+        md += `## Continuations B (min-p ${els.minPB.value})\n\n`;
+        lastContinuations.B.forEach((r, i) => { md += `### #${i + 1}\n${r.txt}\n\n`; });
+      }
+      downloadFile("dwarfstar_snapshot.md", md, "text/markdown");
+    });
+    
+    function persistBranches() {
+      try {
+        localStorage.setItem("ds_branches", JSON.stringify(branches));
+      } catch (e) {
+        console.warn("Impossibile salvare i branch in localStorage:", e);
+      }
+    }
+
+    function renderBranches() {
+      els.branchEmpty.style.display = branches.length ? "none" : "block";
+      els.branchList.innerHTML = branches
+        .map((b, idx) => {
+          const snippet = (b.assistantReply || b.userPrompt || "(vuoto)").trim().replace(/\s+/g, " ");
+          const title = b.label || snippet.slice(0, 34) + (snippet.length > 34 ? "…" : "");
+          return `
+            <div class="branch-item">
+              <div class="branch-meta" onclick="restoreBranch(${idx})" title="Clicca per ripristinare questo bivio">
+                <div class="branch-title">${escapeHtml(title)}</div>
+                <div class="branch-sub">T ${b.temp} · A ${b.minPA} · B ${b.minPB} · ${b.time}</div>
+              </div>
+              <button class="btn-link" style="color: var(--danger);" onclick="deleteBranch(${idx})" title="Elimina bivio">×</button>
+            </div>`;
+        })
+        .join("");
+    }
+
+    els.btnSaveBranch.addEventListener("click", () => {
+      const now = new Date();
+      const time = now.toTimeString().slice(0, 5);
+      branches.unshift({
+        id: Date.now(),
+        time,
+        chatMode: els.chatMode.value,
+        userPrompt: els.userPrompt.value,
+        assistantReply: els.assistantReply.value,
+        temp: els.tempNum.value,
+        minPA: els.minPA.value,
+        minPB: els.minPB.value,
+        lastTokens: JSON.parse(JSON.stringify(lastTokens || [])),
+        lastContinuations: JSON.parse(JSON.stringify(lastContinuations || { A: [], B: [] })),
+      });
+      persistBranches();
+      renderBranches();
+      setStatus(`Branch salvato (${branches.length})`);
+    });
+
+    function restoreBranch(idx) {
+      const b = branches[idx];
+      if (!b) return;
+      tokenHistory.push(els.assistantReply.value);
+      els.chatMode.value = b.chatMode || "direct";
+      els.userPrompt.value = b.userPrompt ?? "";
+      els.assistantReply.value = b.assistantReply ?? "";
+      els.tempRange.value = b.temp ?? 1;
+      els.tempNum.value = b.temp ?? 1;
+      els.minPA.value = b.minPA ?? 0.05;
+      els.minPB.value = b.minPB ?? 0.005;
+
+      lastTokens = b.lastTokens || [];
+      lastContinuations = b.lastContinuations || { A: [], B: [] };
+
+      if (lastTokens.length) {
+        renderDistribution();
+      }
+      if (lastContinuations.A.length || lastContinuations.B.length) {
+        els.contGrid.style.display = "grid";
+        els.btnToggleCont.style.display = "inline-block";
+        els.btnToggleCont.textContent = "Hide results";
+      }
+      setStatus(`Branch ripristinato (${b.time})`);
+    }
+
+    function deleteBranch(idx) {
+      branches.splice(idx, 1);
+      persistBranches();
+      renderBranches();
+    }
+
+    renderBranches();
+    
+    els.btnRandSeed.addEventListener("click", () => {
+      els.seedInput.value = Math.floor(Math.random() * 999999) + 1;
     });
   </script>
 </body>
